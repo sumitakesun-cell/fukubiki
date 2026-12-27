@@ -1,0 +1,15 @@
+// 使い方: node slow.js … 自動で止まるときは、手で止めるより約3秒長くかけて、ゆっくり止まるか。止まった絵が結果と合っているか
+const {chromium}=require('playwright');const path=require('path');const url='file://'+path.resolve(__dirname,'../index.html');let bad=0;const ok=(c,m,x)=>{console.log((c?'OK  ':'NG  ')+m+(c||x===undefined?'':' → '+JSON.stringify(x)));if(!c)bad++};
+(async()=>{const b=await chromium.launch();const L=['さくら','たろう','はなこ','山田','ゆう','みさき','けん','りん'];
+ // 時計を止めて1こまずつ進める。パソコンの速さで結果が変わらない
+ const run=async(way,auto)=>{const p=await b.newPage({viewport:{width:390,height:760}});p.on('pageerror',e=>ok(false,way+' エラー '+e.message));await p.clock.install({time:1.7e12});await p.addInitScript(s=>localStorage['fukubiki-v1']=s,JSON.stringify([{id:'a',at:1,kind:'list',list:L.join('\n'),way,auto}]));await p.goto(url);await p.click('#evs button');await p.click('#go');
+  const st=()=>p.evaluate(()=>{const r=document.querySelector('#drum .rot,#drum .disc,#drum .knob,#drum .shake')?.getAttribute('transform')||'',b=document.querySelector('#drum .ball')?.getAttribute('transform')||'';return [document.getElementById('go').textContent,r,b,[...document.querySelectorAll('.reel span')].map(s=>s.textContent+s.style.transform).join()]});
+  let t=0,at=null,end=null,seen=[];if(!auto){await p.clock.runFor(2000);await p.click('#go');at=0}
+  for(;t<16000;t+=100){await p.clock.runFor(100);const s=await st();if(at===null&&s[0]==='……')at=t;if(at!==null)seen.push(s.slice(1).join('|'));if(['まわす','まぜる','ふる'].includes(s[0])&&at!==null){end=t;break}}
+  await p.clock.runFor(400);const res=await p.evaluate(()=>JSON.parse(localStorage['fukubiki-v1'])[0].res.map(r=>r.t)),slip=await p.textContent('#slip');await p.close();return {ms:end-at,good:res.length===1&&slip.includes(res[0]),seen}};
+ const one=async way=>{const a=[],h=[];for(let i=0;i<2;i++){h.push(await run(way,false));a.push(await run(way,true))}const m=l=>l.reduce((s,x)=>s+x.ms,0)/l.length,d=m(a)-m(h);
+  ok(a.every(x=>x.good)&&h.every(x=>x.good),way+' 結果が合っている');ok(d>1500&&d<5000,`${way} 手で ${(m(h)/1000).toFixed(1)}秒、自動 ${(m(a)/1000).toFixed(1)}秒`)};
+ // ガラガラ：どの向きで自動に切り替わっても、急に止まらない
+ const turn=async()=>{const l=await Promise.all([2050,2150,2200,2260,2300,2380].map(async w=>{const p=await b.newPage();await p.clock.install({time:1.7e12});await p.addInitScript(s=>localStorage['fukubiki-v1']=s,JSON.stringify([{id:'a',at:1,kind:'list',list:L.join('\n'),way:'gara'}]));await p.goto(url);await p.click('#evs button');await p.click('#go');await p.clock.runFor(w);await p.click('#auto-l');let t=0;for(;t<12000&&await p.getAttribute('#go','data-do')!=='spin';t+=100)await p.clock.runFor(100);await p.close();return t}));ok(l.every(t=>t>3300&&t<7000),'ガラガラ どの向きからでもゆっくり止まる '+l.map(t=>t/1000).join('、')+'秒')};
+ const W=(process.argv[2]||'gara,karakara,gacha,takara,wheel,casino,slot,box,mikuji').split(',');await Promise.all([0,1,2].map(async k=>{for(let i=k;i<W.length;i+=3)await one(W[i])}));if(W.includes('gara'))await turn();
+ await b.close();console.log(bad?`${bad}件 NG`:'全部OK');process.exit(bad?1:0)})();

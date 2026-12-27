@@ -14,4 +14,5 @@
 - v1.3.1（2026-12-27）GitHub に入れた。sw.js（一度開けば電波がなくても使える。ページ本体はネット優先なので、直すたびに sw.js を変えなくてよい。FILES を変えたら CACHE の番号を上げる）、manifest.webmanifest、icons/。検査は test/offline.js
 - GitHub のページでは、抽選はその端末だけに保存する（クラウドは claude.ai のページだけ）。前の版は git の記録で見る
 - iPhone では、ホーム画面に置いたものと Safari とで保存が別になる（ホーム画面のほうを、一度電波のある所で開いておく）
+- 自動で止まるとき（v1.3.2）：手で止めるより約3秒（SLOW）長くかけて、だんだん遅くして止める。時計の進みを遅くするだけなので、止まる場所と当たりは同じ。検査は test/slow.js
 - 検査は playwright が要る：`node test/play.js` など

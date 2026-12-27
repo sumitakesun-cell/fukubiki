@@ -271,7 +271,7 @@ body:has(#draw:not([hidden]))>#toast{bottom:calc(100svh - min(88svh,860px) + 152
 
 <script>
 {
-const VERSION='1.3.1', KEY='fukubiki-v1', LOGKEY='fukubiki-log', PREF='fukubiki-pref';
+const VERSION='1.3.2', KEY='fukubiki-v1', LOGKEY='fukubiki-log', PREF='fukubiki-pref';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const BALL=['#ffd24a','#e8455c','#3d8bff','#3fbf7f','#ffffff','#f08a2c','#b779e0'];
@@ -455,7 +455,8 @@ const mikujiSvg=()=>`<svg viewBox="30 8 260 250" preserveAspectRatio="xMidYMax m
 const slotHtml=rs=>`<div class="slot">${rs.map(()=>`<div class="reel">${'<span></span>'.repeat(4)}</div>`).join('')}</div>`;
 const jig=(amp,rate)=>({ // 箱と筒の「ふる」動き
  spin(dt){this.t=(this.t||0)+dt;const s=Math.sin(this.t/rate);this.pose(s*amp,Math.abs(s))},
- halt(){this.h=0;return 0},slow(ms){this.h=ms;const f=Math.max(0,1-ms/450);const s=Math.sin(ms/rate);this.pose(s*amp*f,Math.abs(s)*f);return ms>=450}});
+ halt(){this.h=0;return 0},slow(ms,real){if(sp?.auto){const k=Math.min(1,sp.real/(450+SLOW)),f=1-k*k;this.t+=real*(1-.72*k);const s=Math.sin(this.t/rate);this.pose(s*amp*f,Math.abs(s)*f);return k>=1} // 自動：ふり方をだんだん小さく、おそく
+  this.h=ms;const f=Math.max(0,1-ms/450);const s=Math.sin(ms/rate);this.pose(s*amp*f,Math.abs(s)*f);return ms>=450},len:()=>450});
 /* ---- 中で動く玉：重さと、玉どうし・壁とのぶつかりだけを計算する（絵のためだけ。当たりには関わらない） ---- */
 const SIM={bs:[],
  fill(n,r,wall){this.wall=wall;this.bs=Array.from({length:n},(_,i)=>({x:160+(i%5-2)*r*1.4,y:80-Math.floor(i/5)*r*.8,px:0,py:0,r,c:BALL[i%BALL.length]}));for(const b of this.bs){b.px=b.x;b.py=b.y}for(let i=0;i<140;i++)this.step(16);for(const b of this.bs){b.px=b.x;b.py=b.y}},
@@ -527,7 +528,7 @@ karakara:{name:'カラカラ',go:'まわす',stop:'とめる',names:true,art:cag
  move(dt,v){this.v=v;this.a+=dt*v;SIM.step(dt);SIM.put('.in');q('.rot').setAttribute('transform',`rotate(${(this.a%360).toFixed(1)} 160 ${KC})`)},
  spin(dt){this.move(dt,.3)},
  halt(){this.f=this.a;this.b=Math.ceil((this.a+130)/360)*360;this.d=3*(this.b-this.f)/.3;if(this.d>2600){this.d=2600}this.m=0}, // 口が真下に来たところで止まる
- slow(ms){const k=Math.min(1,ms/this.d),a=herm(k,this.f,.3*this.d,this.b),dt=Math.min(60,ms-this.m);this.m=ms;this.move(dt,dt?(a-this.a)/dt:0);this.v=0;return k>=1},
+ slow(ms,real){const k=Math.min(1,ms/this.d),a=herm(k,this.f,.3*this.d,this.b),dt=real||Math.min(60,ms-this.m);this.m=ms;this.move(dt,dt?(a-this.a)/dt:0);this.v=0;return k>=1},
  land(hit,c){const out=[];for(let i=Math.min(10,hit.length);i--&&SIM.bs.length;){let k=c?SIM.bs.findIndex(b=>b.c===c[out.length]):-1;if(k<0)k=SIM.bs.reduce((m,b,j)=>b.y>SIM.bs[m].y?j:m,0);out.push(SIM.bs[k].c);SIM.bs.splice(k,1);q('.in').children[k].remove()}SIM.settle();return drops(hit,c,out)}},
 gacha:{name:'ガチャガチャ',go:'まわす',stop:'だす',names:true,art:()=>gachaArt(''),
  build(e){this.a=0;this.t=0;D.innerHTML=gachaSvg();SIM.fill(Math.min(11,pool(e).length),16,b=>{const x=Math.max(101,Math.min(219,b.x)),y=Math.max(39,Math.min(112,b.y));if(x!==b.x){b.x=x;b.px=x+(b.px-x)*.3}if(y!==b.y){b.y=y;b.py=y+(b.py-y)*.3;b.px+=(b.x-b.px)*.3}});
@@ -537,7 +538,7 @@ gacha:{name:'ガチャガチャ',go:'まわす',stop:'だす',names:true,art:()=
   [...q('.in').children].forEach((g,i)=>{const b=SIM.bs[i];b.q+=(b.x-was[i])*3;g.firstChild.setAttribute('transform',`rotate(${b.q.toFixed(1)})`)});q('.knob').setAttribute('transform',`rotate(${(this.a%360).toFixed(1)} 118 184)`)},
  spin(dt){this.move(dt,.36)},
  halt(){this.f=this.a;this.b=Math.ceil((this.a+120)/180)*180;this.d=1100;this.m=0},
- slow(ms){const k=Math.min(1,ms/this.d),a=herm(k,this.f,.36*this.d,this.b),dt=Math.min(60,ms-this.m);this.m=ms;this.move(dt,dt?(a-this.a)/dt:0);return k>=1},
+ slow(ms,real){const k=Math.min(1,ms/this.d),a=herm(k,this.f,.36*this.d,this.b),dt=real||Math.min(60,ms-this.m);this.m=ms;this.move(dt,dt?(a-this.a)/dt:0);return k>=1},
  land(hit,c){const n=Math.min(5,hit.length),out=[];for(let i=n;i--&&SIM.bs.length;){let k=c?SIM.bs.findIndex(b=>b.c===c[out.length]):-1;if(k<0)k=SIM.bs.reduce((m,b,j)=>b.y>SIM.bs[m].y?j:m,0);out.push(SIM.bs[k].c);SIM.bs.splice(k,1);q('.in').children[k].remove()}SIM.settle();
   const one=n===1,r=one?30:19;q('.out').innerHTML=Array.from({length:n},(_,i)=>{const x=160+(i-(n-1)/2)*42,y=one?212:228,s=r/16;return `<g style="transform:translate(${x}px,${y}px)"><g transform="scale(${s})"><g class="lo"><path d="M-16 0a16 16 0 0 0 32 0z" fill="${c?.[i]||out[i]||BALL[i]}" stroke="#2a120666"/></g>${one?`<g class="pp" style="transform:translateY(-8px)">${paper}</g>`:''}<g class="up" ${one?'style="transform:translate(17px,-26px) rotate(38deg)"':''}><path d="M-16 0a16 16 0 0 1 32 0z" fill="#ffffffe6" stroke="#2a120666"/></g></g></g>`}).join('');
   [...q('.out').children].forEach((g,i)=>pop(g,[{transform:'translate(200px,176px) scale(.45)',opacity:0},{transform:'translate(200px,200px) scale(.5)',opacity:1,offset:.35},{transform:g.style.transform}],430,i*110));
@@ -605,6 +606,8 @@ mikuji:{...jig(13,52),name:'おみくじ棒',go:'ふる',stop:'だす',names:tru
  land(hit,c){const n=Math.min(5,hit.length);q('.out').innerHTML=Array.from({length:n},(_,i)=>`<g style="transform:translate(${172+(i-(n-1)/2)*13}px,${166-Math.abs(i-(n-1)/2)*4}px)"><path d="M-4.5-60h9V62h-9z" fill="#f6dcae"/><path d="M1-60h3.5V62H1z" fill="#dcb87c"/><path d="M-4.5 44h9v18h-9z" fill="${c?.[i]||'var(--act)'}" stroke="#fff" stroke-width="1.2"/></g>`).join('');
   [...q('.out').children].forEach((g,i)=>pop(g,[{transform:`translate(${172+(i-(n-1)/2)*13}px,90px)`},{transform:g.style.transform}],420,i*90));return 480+n*90}}
 };
+for(const w of Object.values(WAYS))w.len??=function(){return this.d}; // 止まるまでの長さ
+WAYS.slot.len=()=>Math.max(...RE.map(R=>R.d));WAYS.takara.len=()=>WAYS.takara.p.at(-1).t+1350;
 const W=()=>sp?.w||WAYS[cur.way]; // 回している間は、始めたときの引き方のまま
 /* 動く見本の絵。止まった絵（art）に、出てくる当たりを足したもの */
 const DEMO={
@@ -683,14 +686,16 @@ function start(){hideToast();
  if(!w.names)slip('<div class="msg">……</div>');raf=requestAnimationFrame(frame)}
 function frame(t){
  if(!sp)return;const w=W(),dt=sp.last?Math.min(60,t-sp.last):16;sp.last=t;sp.t0||=t;let done=false;
- if(sp.ph==='spin')w.spin(dt);else done=w.slow(sp.ms+=dt);
- const gap=sp.ph==='spin'?75:75+Math.min(250,sp.ms/6);
+ if(sp.ph==='spin')w.spin(dt);else{ // 自動のときは、時計の進みをだんだん遅くして、ゆっくり止める（止まる場所は同じ）
+  if(sp.auto){sp.real+=dt;sp.ms+=dt*(sp.low+(1-sp.low)*(1-Math.min(1,sp.real/900))**2)}else sp.ms+=dt;done=w.slow(sp.ms,dt)}
+ const gap=sp.ph==='spin'?75:75+Math.min(sp.auto?420:250,(sp.auto?sp.real/8:sp.ms/6));
  if(t-sp.tick>gap){sp.tick=t;rattle();if(w.names)slip(oneHtml(any(sp.pool)),'go')}
  if(w.now){const n=w.now();if(n!==sp.now){sp.now=n;slip(oneHtml(n),'go')}}
  if(done)return drop();
- if(sp.ph==='spin'&&cur.auto&&t-sp.t0>2000)stop();
+ if(sp.ph==='spin'&&cur.auto&&t-sp.t0>2000)stop(true);
  raf=requestAnimationFrame(frame)}
-function stop(){
+const SLOW=3000; // 自動のときに、ふつうより長くかける時間
+function stop(auto){
  const e=cur;if(!sp||sp.ph!=='spin')return;wake();if(e.del){cancel();return refresh()}
  const n=want(e),pz=curPz(e);if(sp.pz&&pz?.id!==sp.pz){cancel();pzEnd();build();idle(e);view();return toast('えらんだ賞品は、もうなくなりました')}if(!n){cancel();idle(e);return view()}
  // 当たりは「とめる」を押した瞬間に決めて、その場で保存する
@@ -698,7 +703,8 @@ function stop(){
  push(e);log('決まった',{数:n,賞品:pz?e.prizes.indexOf(pz)+1:ps.length?'ランダム':0,結果:e.res.length});
  sp.ph='stop';sp.hit=hit;const nm=ps.map(p=>p.n||'賞品'),one=ps.every(p=>p===ps[0]);sp.label=one&&ps.length?nm[0]:'';sp.tags=one?null:nm;sp.c=ps.length?ps.map(p=>BALL[e.prizes.indexOf(p)%BALL.length]):null; // c＝当たりごとの色
 
- const w=W();if(w.halt)w.halt(hit);sp.ms=0;view();
+ const w=W();if(w.halt)w.halt(hit);sp.ms=0;if(auto===true&&!calm.matches){if(w===WAYS.gara&&w.d<1000){w.b+=360;w.d+=1200}const d=w.len(); // ガラガラは、のこりの回転が短いと急に止まるので1周足す
+  Object.assign(sp,{auto:true,real:0,low:d/(d+SLOW)})}view();
  if(w.still)drop();else if(calm.matches){w.slow(1e9);drop()}}
 function drop(){
  const w=W();if(!w.now)slip('<div class="msg">……</div>');const ms=w.land(sp.hit,sp.c);
