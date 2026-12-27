@@ -4,7 +4,7 @@ const url='file://'+path.resolve(__dirname,'../index.html');let bad=0;const ok=(
 (async()=>{const b=await chromium.launch();const errs=[];const page=async(o={})=>{const p=await b.newPage({viewport:{width:390,height:760},...o});p.on('pageerror',e=>errs.push(e.message));await p.goto(url);return p};
  const p=await page(),shot=n=>p.screenshot({path:`${out}/${n}.png`}),st=()=>p.evaluate(()=>(JSON.parse(localStorage['fukubiki-v1']||'[]')).filter(e=>!e.del));
  await zz(500);await shot('1');ok(await p.isVisible('#how')&&!await p.isVisible('#mine'),'はじめてのときは作り方が出る');
- await p.click('#b-new');await zz(900);await shot('2a');await zz(1500);await shot('2b');ok(await p.locator('#ways .demo').count()===10,'動く見本が10');
+ await p.click('#b-new');await zz(900);await shot('2a');await zz(1500);await shot('2b');ok(await p.locator('#ways .demo').count()===16,'動く見本が16');
  await p.click('#w-x');await zz(100);ok(await p.isVisible('#home')&&(await st()).length===0,'やめると何も残らない');
  await p.click('#b-new');await p.click('#ways [data-w=wheel]');await zz(300);await shot('3');ok(await p.isDisabled('#e-go')&&await p.getAttribute('#e-list','placeholder')===null&&await p.inputValue('#e-add')==='','空のときは名前らしい文字が見えず、引くボタンは押せない');
  await p.fill('#e-add','さくら');await p.press('#e-add','Enter');await p.fill('#e-add','<b>た</b>');await p.click('#b-add');ok(await p.locator('#its li').count()===2&&(await p.textContent('#e-cnt')).startsWith('いま2件'),'1つずつ足せる');
