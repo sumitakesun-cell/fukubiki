@@ -1,0 +1,50 @@
+// 使い方: node make.js [画像の置き場所] … 新しい抽選のつくり方（ボタン1つ→引き方→中身→引く）を確かめる
+const {chromium}=require('playwright');const path=require('path'),fs=require('fs');const out=process.argv[2]||'/tmp/fm';fs.mkdirSync(out,{recursive:true});
+const url='file://'+path.resolve(__dirname,'../index.html');let bad=0;const ok=(c,m,x)=>{console.log((c?'OK  ':'NG  ')+m+(c||x===undefined?'':' → '+JSON.stringify(x)));if(!c)bad++};const zz=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch();const errs=[];const page=async(o={})=>{const p=await b.newPage({viewport:{width:390,height:760},...o});p.on('pageerror',e=>errs.push(e.message));await p.goto(url);return p};
+ const p=await page(),shot=n=>p.screenshot({path:`${out}/${n}.png`}),st=()=>p.evaluate(()=>(JSON.parse(localStorage['fukubiki-v1']||'[]')).filter(e=>!e.del));
+ await zz(500);await shot('1');ok(await p.isVisible('#how')&&!await p.isVisible('#mine'),'はじめてのときは作り方が出る');
+ await p.click('#b-new');await zz(900);await shot('2a');await zz(1500);await shot('2b');ok(await p.locator('#ways .demo').count()===10,'動く見本が10');
+ await p.click('#w-x');await zz(100);ok(await p.isVisible('#home')&&(await st()).length===0,'やめると何も残らない');
+ await p.click('#b-new');await p.click('#ways [data-w=wheel]');await zz(300);await shot('3');ok(await p.isDisabled('#e-go')&&await p.getAttribute('#e-list','placeholder')===null&&await p.inputValue('#e-add')==='','空のときは名前らしい文字が見えず、引くボタンは押せない');
+ await p.fill('#e-add','さくら');await p.press('#e-add','Enter');await p.fill('#e-add','<b>た</b>');await p.click('#b-add');ok(await p.locator('#its li').count()===2&&(await p.textContent('#e-cnt')).startsWith('いま2件'),'1つずつ足せる');
+ await p.evaluate(()=>{const d=new DataTransfer();d.setData('text','あ\nい\r\nう\n');document.getElementById('e-add').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,cancelable:true,bubbles:true}))});ok((await p.textContent('#e-cnt')).startsWith('いま5件'),'何行か貼ると分けて入る');
+ await p.click('#its button >> nth=0');ok((await p.textContent('#e-cnt')).startsWith('いま4件'),'1つ消せる');
+ await p.click('#e-back');await zz(200);ok(await p.isVisible('#way')&&!await p.isVisible('#edit'),'もどると引き方へ');await p.click('#ways [data-w=card]');await zz(100);ok((await p.textContent('#e-cnt')).startsWith('いま4件')&&(await p.textContent('#e-way')).includes('カード'),'引き方を変えても中身は残る');
+ await p.fill('#e-add','えっと');await zz(200);await shot('4');await p.click('#e-go');await zz(300);ok(await p.isVisible('#draw')&&await p.textContent('#go')==='くばる'&&(await p.textContent('#left')).includes('5 / 5'),'足し忘れた1つも入れて、引く画面へ',await p.textContent('#left'));ok((await st()).length===1&&(await p.textContent('#title'))==='さくら、<b>た</b>など5件','名前がなければ自動でつく',(await st())[0].name);
+ await p.click('#b-edit');await zz(200);await shot('5');ok(await p.isVisible('#e-acts')&&!await p.isVisible('#e-back'),'直すときの画面');await p.click('#e-way button');await zz(100);await p.click('#w-x');await zz(100);ok(await p.isVisible('#edit'),'えらばずとじると中身へもどる');await p.click('#e-way button');await p.click('#ways [data-w=slot]');await zz(100);ok(await p.isVisible('#edit'),'えらぶと中身へもどる');await p.click('#e-go');await zz(100);ok(await p.textContent('#go')==='まわす'&&await p.locator('.slot').count()===1,'引く画面の絵も変わる');
+ await p.click('#b-way');await p.click('#ways [data-w=box]');await zz(100);ok(await p.isVisible('#draw')&&await p.textContent('#go')==='まぜる','引く画面から変えると引く画面のまま');await p.click('#b-back');
+ // 作りかけ
+ await p.click('#b-new');await p.click('#ways [data-w=mikuji]');await p.click('#b-bulk');await p.fill('#e-list','a\nb');await p.keyboard.press('Escape');await zz(200);ok(await p.isVisible('#home')&&(await st()).length===2,'途中でとじても一覧に残る',(await st()).length);
+ await p.click('#b-new');await p.click('#ways [data-w=gara]');await p.fill('#e-add','x');await p.press('#e-add','Enter');await p.click('#its button');await p.click('#e-x');await zz(300);ok((await st()).length===2,'空にしてやめたら残らない');
+ // レビューで見つかったもの
+ const nn=(await st()).length;await p.click('#b-new');await p.click('#ways [data-w=gara]');await p.click('#b-bulk');await p.fill('#e-list','山田\n鈴木');ok(!await p.isVisible('#b-ex')&&await p.isVisible('#b-clear'),'まとめて入れたら「例」は消える');
+ await p.click('#b-bulk');await p.fill('#e-add','さくら');await p.evaluate(()=>{const d=new DataTransfer();d.setData('text','x\ny');document.getElementById('e-add').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,cancelable:true,bubbles:true}))});ok(await p.locator('#its li').count()===5,'打った文字のあとに貼っても消えない');await p.click('#e-go');await zz(500);
+ await p.click('#b-edit');await p.fill('#e-add','新人');await p.click('#b-dup');await zz(300);ok((await p.textContent('#left')).includes('6 / 6'),'複製しても打った文字が残る',await p.textContent('#left'));
+ await p.click('#b-edit');await p.click('#b-bulk');await p.fill('#e-list',Array.from({length:2500},(_,i)=>'n'+i).join('\n'));await p.click('#b-bulk');await p.click('#its button >> nth=0');await zz(400);ok((await st()).some(e=>e.list.split('\n').length===2499),'2500行から1つ消すと2499行');await p.fill('#e-add','z');await p.click('#b-add');ok(await p.inputValue('#e-add')==='z'&&await p.isVisible('#toast'),'多すぎるときは知らせて、文字は残す');await p.fill('#e-add','');
+ await p.click('#b-del');await p.click('#ask-y');await zz(100);
+ await p.click('#b-new');await p.click('#ways [data-w=slot]');await p.fill('#e-name','忘年会');await p.click('#k-num');await p.click('#quick [data-n="100"]');await p.keyboard.press('Escape');await zz(300);ok((await p.textContent('#evs')).includes('忘年会'),'1〜100のままとじても残る');
+ for(let i=0;i<2;i++){await p.click('#evs button >> nth=0');await p.click('#b-edit');await p.click('#b-del');await p.click('#ask-y');await zz(300)}ok((await st()).length===nn,'もとの数にもどる',[(await st()).length,nn]);
+ {const q=await page({viewport:{width:1280,height:800}});await q.dblclick('#b-new');await zz(600);ok(await q.isVisible('#way')&&!await q.isVisible('#edit'),'2回続けて押しても、引き方をとばさない');await q.close()}
+ {const c=await b.newContext(),x=await c.newPage(),y=await c.newPage();await x.goto(url);await x.click('#b-new');await x.click('#ways [data-w=gara]');await x.fill('#e-add','a');await x.press('#e-add','Enter');await x.evaluate(()=>dispatchEvent(new Event('pagehide')));await y.goto(url);await y.click('#evs button');await y.click('#b-edit');await y.click('#b-del');await y.click('#ask-y');await zz(500);ok((await x.textContent('#e-cnt')).startsWith('いま1件'),'作っている間にほかで消されても中身は残る');await x.click('#e-go');await zz(400);ok(await x.isVisible('#draw')&&(await x.textContent('#left')).includes('1 / 1'),'そのまま引ける');await c.close()}
+ // 数字
+ await p.click('#b-new');await p.click('#ways [data-w=slot]');await p.click('#k-num');await p.click('#quick [data-n="75"]');await zz(100);await shot('6');ok((await p.textContent('#e-ncnt')).startsWith('75こ'),'ビンゴのボタン');await p.click('#e-go');await zz(200);ok((await p.textContent('#left')).includes('75 / 75'),'数字で引ける');await p.click('#b-back');await zz(200);await shot('7');ok((await p.textContent('#evs')).includes('スロットで引く')&&await p.locator('#evs i svg').count()===3,'一覧で引き方がわかる');
+ await p.reload();ok(await p.locator('#evs li').count()===3,'開き直しても残る');
+ // 一覧から消す
+ {const nm=await p.locator('#evs b').allTextContents();await shot('8');await p.click('#evs .rm >> nth=1');ok((await p.textContent('#ask-t')).includes(nm[1]),'どれを消すか名前で確かめる');await shot('9');await p.click('#ask-n');ok(await p.locator('#evs li').count()===3,'やめると残る');
+  await p.click('#evs .rm >> nth=1');await p.click('#ask-y');await zz(300);ok((await p.locator('#evs b').allTextContents()).join()===[nm[0],nm[2]].join()&&(await st()).length===2,'えらんだ1つだけ消える');await shot('10');await p.click('#toast button');await zz(300);ok(await p.locator('#evs li').count()===3&&(await st()).length===3,'元にもどせる');
+  for(let i=0;i<3;i++){await p.click('#evs .rm >> nth=0');await p.click('#ask-y');await zz(250)}ok(await p.isVisible('#how')&&!await p.isVisible('#mine'),'全部消すと、つくり方が出る');await p.reload();ok(await p.locator('#evs li').count()===0,'開き直しても消えたまま')}
+ // 確認の間に別のタブで変わったとき、長い一覧での位置
+ {const c=await b.newContext({viewport:{width:390,height:700}}),q=await c.newPage();await q.goto(p.url());
+  await q.evaluate(()=>localStorage.setItem('fukubiki-v1',JSON.stringify([...Array(12)].map((_,i)=>({id:'t'+i,at:1700000000000+i,kind:'list',list:'a'+i+'\nb'})))));await q.reload();await zz(400);
+  const z=await c.newPage();await z.goto(p.url());await zz(300);
+  const id=await q.locator('#evs .rm').nth(9).getAttribute('data-del');
+  await q.locator('#evs .rm').nth(9).scrollIntoViewIfNeeded();await q.evaluate(()=>scrollTo(0,600));const y=await q.evaluate(()=>scrollY);
+  await q.locator('#evs .rm').nth(9).click();ok(await q.evaluate(()=>document.getElementById('ask').getBoundingClientRect().height<300),'確認の画面が縦にのびない');
+  await z.locator(`[data-del="${id}"]`).click();await z.click('#ask-y');await zz(500);
+  await q.click('#ask-y');await zz(300);ok((await q.textContent('#toast')).includes('もう消えています'),'別のタブで先に消えたら、そう伝える');
+  ok(await q.locator('#evs li').count()===11,'ほかの抽選は消えない');
+  await zz(500);await q.evaluate(()=>scrollTo(0,500));await q.locator('#evs .rm').nth(8).click();const y2=await q.evaluate(()=>scrollY);await q.click('#ask-y');await zz(300);
+  const y3=await q.evaluate(()=>scrollY);ok(y2>100&&Math.abs(y3-y2)<120,'消したあとも同じあたりにいる '+y2+' '+y3);await q.screenshot({path:'/tmp/fm/11.png'});await c.close()}
+ for(const [w,h] of [[320,568],[375,667],[844,390],[1280,800]]){const q=await page({viewport:{width:w,height:h}});const fit=()=>q.evaluate(()=>{const d=document.querySelector('dialog[open]')||document.documentElement;return d.scrollWidth<=d.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth});const a=await fit();await q.click('#b-new');await zz(150);const c=await fit();await q.screenshot({path:`${out}/w${w}a.png`});await q.click('#ways [data-w=card]');await zz(150);const d=await fit();await q.screenshot({path:`${out}/w${w}b.png`});ok(a&&c&&d,`横はみ出しなし ${w}`,[a,c,d]);await q.close()}
+ ok(!errs.length,'エラーなし',errs);await b.close();console.log(bad?`${bad}件 NG`:'全部OK');process.exit(bad?1:0)})();
